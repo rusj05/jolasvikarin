@@ -130,7 +130,8 @@ function step(g,acts,now){
  case"roles":return intro(g,now);
  case"intro":return go(g,"quest",g.set.quest,now);
  case"quest":{
-  const miss={};g.order.forEach(p=>{const a=said(g,acts,p);miss[p]=g.bots[p]?Math.floor(r()*2.3):a?Math.max(0,a.miss|0):99});
+  // Tapping is only a cover for nissur, so their mistakes never count.
+  const miss={};g.order.forEach(p=>{const a=said(g,acts,p);miss[p]=isBad(g,p)?0:g.bots[p]?Math.floor(r()*2.3):a?Math.max(0,a.miss|0):99});
   return go(g,"guess",12,now,{miss})}
  case"guess":{
   let read=false,right=0,wrong=0;
@@ -147,7 +148,7 @@ function step(g,acts,now){
   voters(g).forEach(p=>{const a=said(g,acts,p);let v=a?a.pick:"skip";
    if(g.bots[p]){const o=alive.filter(x=>x!==p);v=r()<.3?"skip":o[Math.floor(r()*o.length)]}
    if(v!=="skip"&&!alive.includes(v))v="skip";vote[p]=v;count[v]=(count[v]||0)+1});
-  const acc=Object.keys(count).find(k=>k!=="skip"&&count[k]*2>voters(g).length)||"";
+  const acc=Object.keys(count).find(k=>k!=="skip"&&count[k]*2>alive.length)||"";
   return go(g,"verdict",7,now,{vote,acc,out:acc?{...g.out,[acc]:true}:g.out})}
  case"verdict":return winner(g)?go(g,"end",0,now,{win:winner(g)}):intro(g,now);
  }
@@ -2580,14 +2581,13 @@ function roleText(){
 }
 function orderText(){
  const S=g.spell;
- if(me===S.caster)return`<h2>${gText(S.g)}</h2><p>Ger hetta, meðan øll trýsta. ${name(S.reader)} skal síggja tað, men eingin annar.</p>`;
- if(me===S.reader)return g.bots[S.caster]?`<h2>Hav eyga við ${name(S.caster)}</h2><p>Venjingarspælarar kunnu ikki gera tekin, so her er tað: ${gText(S.g).toLowerCase()}.</p>`:`<h2>Hav eyga við ${name(S.caster)}</h2><p>${name(S.caster)} sendir tær eitt loynitekin. Minst til, hvat tað er.</p>`;
+ if(me===S.caster)return`<h2>${gText(S.g)}</h2><p>Ger hetta, meðan øll trýsta. ${name(S.reader)} skal síggja tað, men eingin annar. Tíni mistøk telja ikki.</p>`;
+ if(me===S.reader)return g.bots[S.caster]?`<h2>Hav eyga við ${name(S.caster)}</h2><p>Venjingarspælarar kunnu ikki gera tekin, so her er tað: ${gText(S.g).toLowerCase()}.</p>`:`<h2>Hav eyga við ${name(S.caster)}</h2><p>${name(S.caster)} sendir tær eitt loynitekin. Minst til, hvat tað er. Tíni mistøk telja ikki.</p>`;
  if(me===S.decoy)return`<h2>${gText(S.dg)}</h2><p>Tú ert á góðu síðuni, men ger hetta kortini fyri at narra hini.</p>`;
- if(isBad(g,me))return`<h2>Lat sum einki</h2><p>${name(S.caster)} sendir ${name(S.reader)} eitt tekin hesa ferð. Fá hini at hyggja aðra vegin.</p>`;
+ if(isBad(g,me))return`<h2>Lat sum einki</h2><p>${name(S.caster)} sendir ${name(S.reader)} eitt tekin hesa ferð. Fá hini at hyggja aðra vegin. Tíni mistøk telja ikki.</p>`;
  return`<h2>Trýst bara</h2><p>Sært tú onkran gera eitt løgið tekin, so minst til tað.</p>`;
 }
 const hold=(kind,label)=>`<div class="box hold" data-hold="${kind}" tabindex="0" role="button"><h2>${label}</h2><p>Halt fingurin á. Fjal skermin.</p></div>`;
-const noVote=()=>g.order.filter(p=>!g.out[p]&&!awake(g,p)).map(name).join(", ");
 const teamRows=()=>g.order.map(p=>`<div class="row"><span>${name(p)}</span><span>${isBad(g,p)?"Nissa":"Góð síða"}</span></div>`).join("");
 
 const views={
@@ -2596,8 +2596,8 @@ const views={
  guess:()=>`${top_()}<h1>Hvat tekin sást tú?</h1><p>Ert tú í iva, so vel “Eg sá einki”.</p><div class="grid">${GEST.map(([o])=>`<button class="${mineN===g.n&&mine.pick===o?"on":"alt"}" data-pick="${o}">${gText(o)}</button>`).join("")}</div><button class="${mineN===g.n&&mine.pick==="none"?"on":"alt"}" data-pick="none">Eg sá einki</button>`,
  result:()=>`${top_()}${g.res.lost?`<h1>Uppgávan er oyðiløgd</h1>${peek}`:`<div class="row"><h1>Uppgávan er loyst</h1>${badge}</div>`}<div class="box${g.res.lost?" under":""}"><p>${g.res.lost?"Nissurnar sendu loyniteknið, uttan at nakar steðgaði teimum.":g.res.stopped?"Onkur á góðu síðuni sá teknið og bjargaði uppgávuni!":"Nissunum miseydnaðist."}</p></div>`,
  vote:()=>{const can=voters(g).includes(me),v=mineN===g.n?mine.pick:"";
-  return`${top_()}<h1>Hvør lýgur?</h1><p>Kjakist, og veljið síðani. Meira enn helvtin skal velja sama navn.</p>${can?`<div class="grid">${g.order.filter(p=>!g.out[p]&&p!==me).map(p=>`<button class="${v===p?"on":"alt"}" data-pick="${esc(p)}">${name(p)}</button>`).join("")}</div><button class="${v==="skip"?"on":"alt"}" data-pick="skip">Ongan hesa ferð</button>`:`<div class="box"><p>${g.out[me]?"Tú ert úti og kanst ikki velja, men tú kanst framvegis kjakast.":"Tú hevði ov nógv mistøk og kanst ikki velja hesa ferð."}</p></div>`}${noVote()?`<p class="small">Missa atkvøðuna: ${noVote()}</p>`:""}`},
- verdict:()=>`${top_()}<h1>${g.acc?name(g.acc)+(isBad(g,g.acc)?" var ein nissa!":" var á góðu síðuni"):"Eingin varð atkvøddur út"}</h1>${g.acc?`<p>${isBad(g,g.acc)?"Væl gjørt!":"Áh nei."} ${name(g.acc)} er úti, men spælir framvegis við.</p>`:""}<div class="box">${Object.keys(g.vote).map(p=>`<div class="row"><span>${name(p)}</span><span>${g.vote[p]==="skip"?"valdi ongan":"valdi "+name(g.vote[p])}</span></div>`).join("")||"<p>Eingin kundi atkvøða.</p>"}</div>`,
+  return`${top_()}<h1>Hvør lýgur?</h1><p>Kjakist, og veljið síðani. Meira enn helvtin av øllum skal velja sama navn.</p>${can?`<div class="grid">${g.order.filter(p=>!g.out[p]&&p!==me).map(p=>`<button class="${v===p?"on":"alt"}" data-pick="${esc(p)}">${name(p)}</button>`).join("")}</div><button class="${v==="skip"?"on":"alt"}" data-pick="skip">Ongan hesa ferð</button>`:`<div class="box"><p>${g.out[me]?"Tú ert úti og kanst ikki velja, men tú kanst framvegis kjakast.":"Tú hevði ov nógv mistøk og kanst ikki velja hesa ferð."}</p></div>`}`},
+ verdict:()=>`${top_()}<h1>${g.acc?name(g.acc)+(isBad(g,g.acc)?" var ein nissa!":" var á góðu síðuni"):"Eingin varð atkvøddur út"}</h1>${g.acc?`<p>${isBad(g,g.acc)?"Væl gjørt!":"Áh nei."} ${name(g.acc)} er úti, men spælir framvegis við.</p>`:""}<div class="box">${g.order.filter(p=>!g.out[p]||p===g.acc).map(p=>`<div class="row"><span>${name(p)}</span><span>${(g.vote[p]||"skip")==="skip"?"valdi ongan":"valdi "+name(g.vote[p])}</span></div>`).join("")||"<p>Eingin kundi atkvøða.</p>"}</div>`,
  end:()=>`${g.win==="good"?`<div class="row"><h1>Jólini eru bjargað</h1>${badge}</div>`:`<h1>Nissurnar oyðiløgdu jólini</h1>`}${pips()}${g.win==="good"?"":peek}<div class="box${g.win==="good"?"":" under"}">${teamRows()}</div><div class="push"></div>${host?`<button data-do="lobby">Spæl aftur</button>`:wait("Verturin kann byrja eitt nýtt spæl.")}`,
  quest:()=>`<div id="pad"><div class="meta"><span id="padmiss"></span><span class="clock" id="clock"></span></div><svg viewBox="0 0 200 200" aria-hidden="true"><g class="lit" stroke="#fff" stroke-width="7" stroke-linecap="round">${[...Array(12)].map((_,i)=>`<path d="M100 14V-4" transform="rotate(${i*30} 100 100)"/>`).join("")}</g><g class="lamp" transform="translate(34 4) scale(1.1)">${lantern}</g><g class="him" transform="translate(-14 14) scale(.71)"><rect x="6" y="212" width="308" height="30" rx="9" fill="#6e1410"/>${nissa}</g></svg><b id="padword">Bíða…</b></div>`
 };
