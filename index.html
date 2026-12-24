@@ -40,15 +40,15 @@ input,select{background:#fff;color:var(--ink);border:2px solid #b9ad92}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .row button{width:auto;min-height:44px;padding:8px 14px;font-size:17px}
 .push{margin-top:auto}
-.top{display:flex;justify-content:space-between;align-items:center;font-size:17px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:16px}
 .clock{font:700 42px/1 "Grenze Gotisch",Georgia,serif;color:var(--sun);font-variant-numeric:lining-nums tabular-nums}
-.pips{display:flex;gap:5px;align-items:center}
-.pips i{width:15px;height:15px;border-radius:50%;box-shadow:inset 0 0 0 2px #6d949a}
+.pips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.pips i{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 2px #6d949a}
 .pips .g{background:var(--sun);box-shadow:none}.pips .b{background:#e2493f;box-shadow:none}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .hold{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;min-height:220px;place-content:center;text-align:center;cursor:pointer;padding:28px}
 .hold::before{content:"";position:absolute;inset:8px;border:2px solid #c9b98f;border-radius:10px;pointer-events:none}
-.badge{flex:none;width:112px;height:140px}
+.badge{flex:none;width:88px;height:114px}
 .small{font-size:17px}
 summary{cursor:pointer;font-weight:800;min-height:28px}
 #pad{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0f3a44;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none;text-align:center;padding:20px;cursor:pointer}
@@ -78,24 +78,18 @@ const GEST=[
  ["nose","Klóra tær á nøsini","hand"],["ear","Toga í oyrað","hand"],["thumb","Vís tummilin upp","hand"],["peace","Ger friðartekin","hand"],["head","Klappa tær á høvdið","hand"],
  ["shrug","Lyft akslarnar","body"],["lean","Halla teg aftur á bak","body"],["tilt","Halla høvdið út á akslina","body"],["sway","Vagga frá síðu til síðu","body"]];
 const QUESTS=["Bjarga jóladrykkinum","Bjarga dunnuni","Fá jólaljósini at lýsa","Finn mandluna","Gríp jólatræið","Pakka seinastu gávuna inn","Bjarga spælilistanum","Baka smákøkurnar","Vek jólamannin"];
-const WHEN=["í byrjanini av uppgávuni","mitt í uppgávuni","síðst í uppgávuni"];
-const ASLEEP=3,goal=g=>g.set.goal||4;
-// From the second quest on, each round has one surprise.
-const TWISTS={fast:"Ljósini skifta skjótari hesa ferð.",lies:"Hesa ferð gera tveir góðir spælarar falsk tekin.",words:"Eingi orð á skerminum hesa ferð, bara litir.",whisper:"Tit mugu bara teska, tá tit kjakast.",point:"Eingin má siga nøvn, tá tit kjakast. Peikið heldur."};
+const ASLEEP=3,GOOD_GOAL=3,BAD_GOAL=4;
 const gText=id=>(GEST.find(x=>x[0]===id)||["","",""])[1];
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function shuf(a,r){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 const raidersFor=n=>n<9?2:n<13?3:4;
-const BLOCK=g=>1;
-// Small groups lose too easily, so the good team starts ahead.
-const headStart=(n,set)=>Math.min(n<6?2:n<7?1:0,(set.goal||4)-2);
 const isBad=(g,p)=>g.roles[p]!=="good";
 function go(g,phase,dur,now,more){return{...g,...more,phase,dur,at:now,n:g.n+1}}
 function startGame(players,set,seed,n,now){
  const r=rng(seed),ids=shuf(players.map(p=>p.id),r),k=raidersFor(ids.length),roles={},names={},bots={};
- ids.forEach((id,i)=>roles[id]=i===0?"chief":i<k?"helper":"good");
+ ids.forEach((id,i)=>roles[id]=i<k?"bad":"good");
  players.forEach(p=>{names[p.id]=p.name;if(p.bot)bots[p.id]=true});
- return go({n,seed,set,roles,names,bots,order:shuf(ids,r),out:{},good:headStart(ids.length,set),bad:0,round:0,quests:shuf(QUESTS,r),twists:shuf(Object.keys(TWISTS),r),miss:{}},"roles",45,now);
+ return go({v:2,n,seed,set,roles,names,bots,order:shuf(ids,r),out:{},good:0,bad:0,round:0,quests:shuf(QUESTS,r),miss:{}},"roles",30,now);
 }
 function intro(g,now){
  const round=g.round+1,r=rng(g.seed+round*7919),bad=g.order.filter(p=>isBad(g,p));
@@ -103,14 +97,12 @@ function intro(g,now){
  // A voted-out raider can still read the signal, so a lone raider always has a partner.
  const rest=bad.filter(p=>p!==caster),liveRest=rest.filter(p=>!g.out[p]),pool=liveRest.length?liveRest:rest;
  const reader=pool[Math.floor(r()*pool.length)];
- const twist=round>1?g.twists[(round-2)%g.twists.length]:"";
- const pick=shuf(GEST,r),real=pick[0],twins=pick.filter(x=>x[2]===real[2]&&x!==real);
- const goodies=shuf(g.order.filter(p=>!isBad(g,p)&&!g.out[p]),r);
- const decoys=goodies.slice(0,twist==="lies"?2:1).map((p,i)=>({p,g:twins[i][0],when:Math.floor(r()*3)}));
- const used=[real,...decoys.map((_,i)=>twins[i])],others=pick.filter(x=>!used.includes(x)).slice(0,6-used.length);
- return go(g,"intro",10,now,{round,twist,miss:{},res:null,vote:null,spell:{caster,reader,g:real[0],when:Math.floor(r()*3),decoys,opts:shuf([...used,...others],r).map(x=>x[0])}});
+ const pick=shuf(GEST,r),real=pick[0],twin=pick.find(x=>x[2]===real[2]&&x!==real);
+ const decoy=shuf(g.order.filter(p=>!isBad(g,p)&&!g.out[p]),r)[0]||"";
+ const others=pick.filter(x=>x!==real&&x!==twin).slice(0,4);
+ return go(g,"intro",8,now,{round,miss:{},res:null,vote:null,acc:"",spell:{caster,reader,g:real[0],decoy,dg:twin[0],opts:shuf([real,twin,...others],r).map(x=>x[0])}});
 }
-const flashWindow=g=>g.set.window/1000*(g.twist==="fast"?.75:1);
+const flashWindow=g=>g.set.window/1000;
 function flashes(g){
  const r=rng(g.seed+g.round*104729),out=[],w=flashWindow(g),q=g.set.quest;let t=1.5;
  while(t<q-w-.2){out.push({t,red:r()<.25});t+=w+.35+r()*1.6*(1-.6*t/q)}
@@ -126,11 +118,11 @@ function allIn(g,acts){
 }
 function ready(g,acts,el){
  if(g.phase==="quest")return el>=g.dur+.4&&(allIn(g,acts)||el>=g.dur+4);
- if(["roles","guess","debate","vote"].includes(g.phase)&&allIn(g,acts))return true;
+ if(["roles","guess","vote"].includes(g.phase)&&allIn(g,acts))return true;
  return el>=g.dur+(g.phase==="guess"||g.phase==="vote"?1:0);
 }
 const left=(g,bad)=>g.order.filter(p=>!g.out[p]&&isBad(g,p)===bad).length;
-const winner=g=>g.good>=goal(g)||g.order.every(p=>!isBad(g,p)||g.out[p])?"good":g.bad>=goal(g)||left(g,true)>left(g,false)?"bad":"";
+const winner=g=>g.good>=GOOD_GOAL||g.order.every(p=>!isBad(g,p)||g.out[p])?"good":g.bad>=BAD_GOAL||left(g,true)>left(g,false)?"bad":"";
 function step(g,acts,now){
  const r=rng(g.seed+g.n*31337),S=g.spell;
  switch(g.phase){
@@ -140,34 +132,24 @@ function step(g,acts,now){
   const miss={};g.order.forEach(p=>{const a=said(g,acts,p);miss[p]=g.bots[p]?Math.floor(r()*3.4):a?Math.max(0,a.miss|0):99});
   return go(g,"guess",10,now,{miss})}
  case"guess":{
-  let read=false,right=0,wrong=0,named=0;
+  let read=false,right=0,wrong=0;
   g.order.forEach(p=>{const a=said(g,acts,p);let v=a?a.pick:"none";
-   if(g.bots[p]){const x=r();v=p===S.reader?(x<(g.bots[S.caster]?.5:.7)?S.g:"none"):x<.1?S.g:x<.2?S.decoys[0]?.g??"none":"none"}
-   if(v===S.g&&p!==S.caster)named++;
+   if(g.bots[p]){const x=r();v=p===S.reader?(x<(g.bots[S.caster]?.5:.7)?S.g:"none"):x<.1?S.g:x<.2?S.dg:"none"}
    if(p===S.reader)read=v===S.g;
-   // Only good players who are awake and still in can stop a signal, and wrong answers cancel right ones.
+   // Only good players still in can stop a signal, and wrong answers cancel right ones.
    if(!isBad(g,p)&&!g.out[p]&&awake(g,p)&&v!=="none")v===S.g?right++:wrong++});
-  const sent=read&&awake(g,S.caster)&&awake(g,S.reader),stopped=sent&&right-wrong>=BLOCK(g),spell=sent&&!stopped;
-  const tired=g.order.filter(p=>!awake(g,p)).length*2>=g.order.length,lost=spell||tired;
-  const cat=GEST.find(x=>x[0]===S.g)[2],kind=Math.floor(r()*3);
-  // A ruined quest leaves a trail of names, so the losing side always has something to argue about.
-  const names=shuf([S.caster,...shuf(g.order.filter(p=>p!==S.caster&&!g.out[p]&&(p!==S.reader)),r).slice(0,Math.ceil(g.order.length/2)-1)],r);
-  const clue=lost?"":kind===0?(cat==="face"?"Teknið varð gjørt við andlitinum.":cat==="hand"?"Teknið varð gjørt við hondini.":"Teknið varð gjørt við kroppinum."):
-   kind===1?"Teknið varð gjørt "+WHEN[S.when]+".":named+(named===1?" spælari valdi":" spælarar valdu")+" rætta teknið.";
-  return go(g,"result",5,now,{res:{lost,spell,tired,stopped,clue,names:lost?names:[]},good:g.good+(lost?0:1),bad:g.bad+(lost?1:0)})}
- case"result":return winner(g)?go(g,"end",0,now,{win:winner(g)}):go(g,"debate",g.set.debate,now);
- case"debate":return go(g,"vote",18,now);
+  const stopped=read&&right-wrong>=1,lost=read&&!stopped;
+  const names=shuf([S.caster,...shuf(g.order.filter(p=>p!==S.caster&&!g.out[p]&&p!==S.reader),r).slice(0,g.order.length<7?1:2)],r);
+  return go(g,"result",5,now,{res:{lost,stopped,names},good:g.good+(lost?0:1),bad:g.bad+(lost?1:0)})}
+ // Only a ruined quest is worth arguing about. After a saved one, play goes straight on.
+ case"result":return winner(g)?go(g,"end",0,now,{win:winner(g)}):g.res.lost?go(g,"vote",g.set.debate,now):intro(g,now);
  case"vote":{
   const vote={},count={},alive=g.order.filter(p=>!g.out[p]);
   voters(g).forEach(p=>{const a=said(g,acts,p);let v=a?a.pick:"skip";
    if(g.bots[p]){const o=alive.filter(x=>x!==p);v=r()<.3?"skip":o[Math.floor(r()*o.length)]}
    if(v!=="skip"&&!alive.includes(v))v="skip";vote[p]=v;count[v]=(count[v]||0)+1});
-  const top=Math.max(0,...Object.values(count)),best=Object.keys(count).filter(k=>count[k]===top);
-  const acc=best.length===1&&best[0]!=="skip"&&top*2>voters(g).length?best[0]:"";
-  return go(g,acc?"words":"verdict",acc?10:6,now,{vote,acc})}
- case"words":{
-  const v=g.roles[g.acc]==="chief";
-  return go(g,"verdict",8,now,{out:{...g.out,[g.acc]:true},good:g.good+(v?1:0)})}
+  const acc=Object.keys(count).find(k=>k!=="skip"&&count[k]*2>voters(g).length)||"";
+  return go(g,"verdict",7,now,{vote,acc,out:acc?{...g.out,[acc]:true}:g.out})}
  case"verdict":return winner(g)?go(g,"end",0,now,{win:winner(g)}):intro(g,now);
  }
  return g;
@@ -2509,7 +2491,7 @@ var qrcode = function() {
 const $=s=>document.querySelector(s),app=$("#app"),note=$("#note");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
-const SET={quest:20,window:900,debate:60,goal:4};
+const SET={quest:20,window:900,debate:75};
 let db,me,host=false,g=null,players=[],acts={},loaded={},seenN=-1,t0=0,mine=null,mineN=-1,drawn="",busy=false,Q=null,joining=false;
 
 /* Artwork. The traitor is drawn in a 200 x 260 box, the lantern in 120 x 180. */
@@ -2576,7 +2558,7 @@ function runQuest(){
  for(const f of Q.f)if(!f.done&&e>f.t+w){f.done=true;Q.last=e;if(!f.red)Q.miss++}
  const f=Q.f.find(f=>!f.done&&e>=f.t);
  const st=f?(f.red?"no":"tap"):"";if(pad.className!==st)pad.className=st;
- $("#padword").textContent=g.twist==="words"?"":f?(f.red?"Trýst ikki":"TRÝST!"):"Bíða…";
+ $("#padword").textContent=f?(f.red?"Trýst ikki":"TRÝST!"):"Bíða…";
  $("#padmiss").textContent="Mistøk: "+Q.miss+" av "+ASLEEP;
  if(e>=g.dur&&!Q.sent){Q.sent=true;act({miss:Q.miss})}
 }
@@ -2588,39 +2570,36 @@ function hit(){
  runQuest();
 }
 
-const pips=()=>`<span class="pips" aria-label="${g.good} loystar, ${g.bad} oyðiløgdar">${[...Array(goal(g)).keys()].map(i=>`<i class="${i<g.good?"g":""}"></i>`).join("")}&nbsp;ímóti&nbsp;${[...Array(goal(g)).keys()].map(i=>`<i class="${i<g.bad?"b":""}"></i>`).join("")}</span>`;
+const pips=()=>`<span class="pips" aria-label="${g.good} loystar, ${g.bad} oyðiløgdar">Loystar ${[...Array(GOOD_GOAL).keys()].map(i=>`<i class="${i<g.good?"g":""}"></i>`).join("")}&nbsp;Oyðiløgdar ${[...Array(BAD_GOAL).keys()].map(i=>`<i class="${i<g.bad?"b":""}"></i>`).join("")}</span>`;
 const top_=()=>`<div class="top">${pips()}<span class="clock" id="clock"></span></div>`;
 const skipBtn=t=>host?`<button class="alt" data-do="skip">${t}</button>`:"";
 const wait=t=>`<p class="small">${t}</p>`;
-const twist=()=>g.twist?`<div class="box"><p><b>${TWISTS[g.twist]}</b></p></div>`:"";
+
 function roleText(){
- const r=g.roles[me],mates=g.order.filter(p=>p!==me&&isBad(g,p));
- if(r==="good")return`<h2>Tú ert á góðu síðuni</h2><p>Loysið ${goal(g)} uppgávur. Lít ikki á nakran.</p>`;
- return`<h2>${r==="chief"?"Tú ert jólasvikarin":"Tú ert hjálpari hjá svikaranum"}</h2><p>Oyðilegg ${goal(g)} uppgávur, uttan at nakar varnast teg.</p><p>Á tínum liði: ${mates.map(p=>name(p)+(g.roles[p]==="chief"?" (jólasvikarin)":"")).join(", ")}</p>`;
+ if(!isBad(g,me))return`<h2>Tú ert á góðu síðuni</h2><p>Loysið uppgávurnar, og finnið svikararnar.</p>`;
+ return`<h2>Tú ert jólasvikari</h2><p>Oyðilegg uppgávurnar, uttan at nakar varnast teg.</p><p>Á tínum liði: ${g.order.filter(p=>p!==me&&isBad(g,p)).map(name).join(", ")}</p>`;
 }
 function orderText(){
  const S=g.spell;
- if(me===S.caster)return`<h2>${gText(S.g)}</h2><p>Ger tað ${WHEN[S.when]}. ${name(S.reader)} skal síggja tað, men eingin annar. Sovnar tú, miseydnast tað.</p>`;
- if(me===S.reader)return g.bots[S.caster]?`<h2>Hav eyga við ${name(S.caster)}</h2><p>Venjingarspælarar kunnu ikki gera tekin, so her er tað: ${gText(S.g).toLowerCase()}.</p>`:`<h2>Hav eyga við ${name(S.caster)}</h2><p>Tú fært eitt loynitekin ${WHEN[S.when]}. Minst til, hvat tað er. Sovnar tú, miseydnast tað.</p>`;
- const D=S.decoys.find(d=>d.p===me);if(D)return`<h2>${gText(D.g)}</h2><p>Tú ert framvegis á góðu síðuni, men ger hetta ${WHEN[D.when]}. Ja, tað sær illa út.</p>`;
+ if(me===S.caster)return`<h2>${gText(S.g)}</h2><p>Ger hetta, meðan øll trýsta. ${name(S.reader)} skal síggja tað, men eingin annar.</p>`;
+ if(me===S.reader)return g.bots[S.caster]?`<h2>Hav eyga við ${name(S.caster)}</h2><p>Venjingarspælarar kunnu ikki gera tekin, so her er tað: ${gText(S.g).toLowerCase()}.</p>`:`<h2>Hav eyga við ${name(S.caster)}</h2><p>${name(S.caster)} sendir tær eitt loynitekin. Minst til, hvat tað er.</p>`;
+ if(me===S.decoy)return`<h2>${gText(S.dg)}</h2><p>Tú ert á góðu síðuni, men ger hetta kortini fyri at narra hini.</p>`;
  if(isBad(g,me))return`<h2>Lat sum einki</h2><p>${name(S.caster)} sendir ${name(S.reader)} eitt tekin hesa ferð. Fá hini at hyggja aðra vegin.</p>`;
- return`<h2>Trýst bara</h2><p>Halt eygað við skermin. Men sært tú loyniteknið, kanst tú bjarga uppgávuni.</p>`;
+ return`<h2>Trýst bara</h2><p>Sært tú onkran gera eitt løgið tekin, so minst til tað.</p>`;
 }
 const hold=(kind,label)=>`<div class="box hold" data-hold="${kind}" tabindex="0" role="button"><h2>${label}</h2><p>Halt fingurin á. Fjal skermin.</p></div>`;
-const missRows=()=>g.order.map(p=>`<div class="row"><span>${name(p)}${g.out[p]?" (spøkilsi)":""}</span><span>${g.miss[p]>=99?"Telefonin sløknaði":g.miss[p]+(g.miss[p]===1?" mistak":" mistøk")}${awake(g,p)?"":", svevur"}</span></div>`).join("");
-const teamRows=()=>g.order.map(p=>`<div class="row"><span>${name(p)}</span><span>${g.roles[p]==="good"?"Góð síða":g.roles[p]==="chief"?"Jólasvikarin":"Hjálpari"}</span></div>`).join("");
+const noVote=()=>g.order.filter(p=>!g.out[p]&&!awake(g,p)).map(name).join(", ");
+const teamRows=()=>g.order.map(p=>`<div class="row"><span>${name(p)}</span><span>${isBad(g,p)?"Jólasvikari":"Góð síða"}</span></div>`).join("");
 
 const views={
- roles:()=>`${top_()}<h1>Hvør ert tú?</h1>${hold("role","Sí tín leiklut")}<div class="box dark"><p>Øll hyggja samstundis, so eingin sær, hvør hevur meira at lesa.</p>${g.good?`<p>Tit eru fá, so góða síðan byrjar við ${g.good} stig${g.good===1?"i":"um"}.</p>`:""}</div><div class="push"></div><button data-do="ready" ${mineN===g.n?"disabled":""}>${mineN===g.n?"Bíðar eftir hinum…":"Eg kenni mín leiklut"}</button>${skipBtn("Byrja uttan at bíða")}`,
- intro:()=>`${top_()}<p>Uppgáva ${g.round}</p><h1>${g.quests[(g.round-1)%g.quests.length]}</h1>${hold("order","Sí títt loyniboð")}<div class="box dark"><p>Trýst, tá skermurin gerst gulur. Trýst ikki, tá hann gerst reyður. Eftir ${ASLEEP} mistøk sovnar tú og missir atkvøðuna.</p></div>${twist()}`,
- guess:()=>`${top_()}<h1>Hvat tekin sást tú?</h1><p>Hyggið niður. Skeiv svar hjálpa svikarunum, so svara bara, um tú sást nakað.</p><div class="grid">${g.spell.opts.map(o=>`<button class="${mineN===g.n&&mine.pick===o?"on":"alt"}" data-pick="${o}">${gText(o)}</button>`).join("")}</div><button class="${mineN===g.n&&mine.pick==="none"?"on":"alt"}" data-pick="none">Eg sá einki</button>`,
- result:()=>`${top_()}<div class="row"><h1>${g.res.lost?"Jólasvikarin var her":"Uppgávan er loyst"}</h1>${badge(!g.res.lost)}</div><div class="box"><p>${g.res.spell?"Loyniteknið kom fram, og uppgávan er oyðiløgd.":g.res.tired?"Ov nógv sovnaðu, so uppgávan er oyðiløgd.":g.res.stopped?"Onkur á góðu síðuni sá teknið og bjargaði uppgávuni!":"Loyniteknið kom ikki fram. Jólini klára seg eina løtu afturat."}</p></div>`,
- debate:()=>`${top_()}<h1>Hvør gjørdi tað?</h1><div class="box">${g.res.names.length?`<p>Teknið kom frá einum av hesum:</p><h2>${g.res.names.map(name).join(", ")}</h2>`:`<p>${g.res.clue}</p>`}</div>${["whisper","point"].includes(g.twist)?twist():""}<div class="box dark">${missRows()}</div>${playing()?hold("role","Kanna tín leiklut"):""}<div class="push"></div>${playing()?`<button data-do="ready" ${mineN===g.n?"disabled":""}>${mineN===g.n?"Bíðar eftir hinum…":"Til reiðar at atkvøða"}</button>`:""}${skipBtn("Atkvøð nú")}`,
+ roles:()=>`${top_()}<h1>Hvør ert tú?</h1>${hold("role","Sí tín leiklut")}<div class="box dark"><p>Øll hyggja samstundis, so eingin sær, hvør hevur meira at lesa.</p></div><div class="push"></div><button data-do="ready" ${mineN===g.n?"disabled":""}>${mineN===g.n?"Bíðar eftir hinum…":"Eg kenni mín leiklut"}</button>${skipBtn("Byrja uttan at bíða")}`,
+ intro:()=>`${top_()}<p>Uppgáva ${g.round}</p><h1>${g.quests[(g.round-1)%g.quests.length]}</h1>${hold("order","Sí títt loyniboð")}<div class="box dark"><p><b>Gulur:</b> trýst. <b>Reyður:</b> trýst ikki.</p><p>${ASLEEP} mistøk, og tú missir atkvøðuna.</p></div>`,
+ guess:()=>`${top_()}<h1>Hvat tekin sást tú?</h1><p>Ert tú í iva, so vel “Eg sá einki”.</p><div class="grid">${g.spell.opts.map(o=>`<button class="${mineN===g.n&&mine.pick===o?"on":"alt"}" data-pick="${o}">${gText(o)}</button>`).join("")}</div><button class="${mineN===g.n&&mine.pick==="none"?"on":"alt"}" data-pick="none">Eg sá einki</button>`,
+ result:()=>`${top_()}<div class="row"><h1>${g.res.lost?"Uppgávan er oyðiløgd":"Uppgávan er loyst"}</h1>${badge(!g.res.lost)}</div><div class="box"><p>${g.res.lost?"Svikararnir sendu loyniteknið, uttan at nakar steðgaði teimum.":g.res.stopped?"Onkur á góðu síðuni sá teknið og bjargaði uppgávuni!":"Svikarunum miseydnaðist."}</p></div>`,
  vote:()=>{const can=voters(g).includes(me),v=mineN===g.n?mine.pick:"";
-  return`${top_()}<h1>Atkvøð onkran út</h1><p>Meira enn helvtin skal velja sama navn.</p>${can?`<div class="grid">${g.order.filter(p=>!g.out[p]&&p!==me).map(p=>`<button class="${v===p?"on":"alt"}" data-pick="${esc(p)}">${name(p)}</button>`).join("")}</div><button class="${v==="skip"?"on":"alt"}" data-pick="skip">Ongan hesa ferð</button>`:`<div class="box"><p>${g.out[me]?"Spøkilsi kunnu ikki atkvøða.":"Tú sovnaði, so tú kanst ikki atkvøða hesa ferð."}</p></div>`}`},
- words:()=>`${top_()}<p>Seinastu orðini frá</p><h1>${name(g.acc)}</h1><div class="box"><p>${g.acc===me?"Tú hevur 10 sekundir. Brúka tær væl.":"Nú hevur eingin annar orðið. Síðani verður leikluturin avdúkaður."}</p></div>`,
- verdict:()=>`${top_()}<h1>${g.acc?name(g.acc)+(g.roles[g.acc]==="good"?" var á góðu síðuni":g.roles[g.acc]==="chief"?" var jólasvikarin!":" var hjálpari!"):"Eingin varð atkvøddur út"}</h1>${g.acc?`<p>${g.roles[g.acc]==="good"?"Væl gjørt, øll somul.":g.roles[g.acc]==="chief"?"At avdúka jólasvikaran telur sum ein loyst uppgáva.":"Ein svikari færri."} ${name(g.acc)} er við víðari sum spøkilsi, men uttan atkvøðu.</p>`:""}<div class="box">${Object.keys(g.vote).map(p=>`<div class="row"><span>${name(p)}</span><span>${g.vote[p]==="skip"?"valdi ongan":"valdi "+name(g.vote[p])}</span></div>`).join("")||"<p>Eingin kundi atkvøða.</p>"}</div>`,
- end:()=>`<div class="row"><h1>${g.win==="good"?"Jólini eru bjargað":"Jólasvikarin hevur oyðilagt jólini"}</h1>${badge(g.win==="good")}</div>${pips()}<div class="box">${teamRows()}</div><div class="push"></div>${host?`<button data-do="lobby">Spæl aftur</button>`:wait("Verturin kann byrja eitt nýtt spæl.")}`,
+  return`${top_()}<h1>Hvør er svikari?</h1><div class="box"><p>Ein av hesum gjørdi tað:</p><h2>${g.res.names.map(name).join(", ")}</h2></div><p>Kjakist, og veljið síðani. Meira enn helvtin skal velja sama navn.</p>${can?`<div class="grid">${g.order.filter(p=>!g.out[p]&&p!==me).map(p=>`<button class="${v===p?"on":"alt"}" data-pick="${esc(p)}">${name(p)}</button>`).join("")}</div><button class="${v==="skip"?"on":"alt"}" data-pick="skip">Ongan hesa ferð</button>`:`<div class="box"><p>${g.out[me]?"Tú ert úti og kanst ikki velja, men tú kanst framvegis kjakast.":"Tú hevði ov nógv mistøk og kanst ikki velja hesa ferð."}</p></div>`}${noVote()?`<p class="small">Missa atkvøðuna: ${noVote()}</p>`:""}`},
+ verdict:()=>`${top_()}<h1>${g.acc?name(g.acc)+(isBad(g,g.acc)?" var jólasvikari!":" var á góðu síðuni"):"Eingin varð atkvøddur út"}</h1>${g.acc?`<p>${isBad(g,g.acc)?"Væl gjørt!":"Áh nei."} ${name(g.acc)} er úti, men spælir framvegis við.</p>`:""}<div class="box">${Object.keys(g.vote).map(p=>`<div class="row"><span>${name(p)}</span><span>${g.vote[p]==="skip"?"valdi ongan":"valdi "+name(g.vote[p])}</span></div>`).join("")||"<p>Eingin kundi atkvøða.</p>"}</div>`,
+ end:()=>`<div class="row"><h1>${g.win==="good"?"Jólini eru bjargað":"Svikararnir oyðiløgdu jólini"}</h1>${badge(g.win==="good")}</div>${pips()}<div class="box">${teamRows()}</div><div class="push"></div>${host?`<button data-do="lobby">Spæl aftur</button>`:wait("Verturin kann byrja eitt nýtt spæl.")}`,
  quest:()=>`<div id="pad"><div class="meta"><span id="padmiss"></span><span class="clock" id="clock"></span></div><svg viewBox="0 0 200 200" aria-hidden="true"><g class="lit" stroke="#fff" stroke-width="7" stroke-linecap="round">${[...Array(12)].map((_,i)=>`<path d="M100 14V-4" transform="rotate(${i*30} 100 100)"/>`).join("")}</g><g class="lamp" transform="translate(34 4) scale(1.1)">${lantern}</g><g class="him" transform="translate(23 0) scale(.77)">${him}</g></svg><b id="padword">Bíða…</b></div>`
 };
 const joinUrl=location.origin+location.pathname;
@@ -2631,7 +2610,7 @@ function lobby(){
  const n=players.length,s=SET;
  return`<h1>${n} ${n===1?"spælari er við":"spælarar eru við"}</h1><div class="box">${players.map(p=>`<div class="row"><span>${esc(p.name)}${p.id===me?" (tú)":""}</span>${host&&p.id!==me?`<button class="alt" data-kick="${esc(p.id)}" aria-label="Tak burtur ${esc(p.name)}">Tak burtur</button>`:p.id===me?`<button class="alt" data-do="rename">Broyt navn</button>`:""}</div>`).join("")}</div>
  ${host?`<div class="box" style="text-align:center"><p><b>Skanna og ver við</b></p>${qrBox()}<p class="small">${esc(joinUrl)}</p></div><button data-do="start" ${n<5?"disabled":""}>${n<5?`Tit mangla ${5-n} afturat`:`Byrja við ${raidersFor(n)} svikarum`}</button><button class="alt" data-do="bot">Legg venjingarspælara afturat</button>`:`<p>Bíða eftir, at verturin byrjar. Lat skermin vera tendraðan.</p>`}
- <details class="box dark"><summary>Soleiðis verður spælt</summary><p>Trýst, tá skermurin gerst gulur, men ongantíð, tá hann gerst reyður. Samstundis ger ein svikari eitt loynitekin, sum ein annar svikari skal síggja. Eydnast tað, er uppgávan oyðiløgd. Men sær onkur á góðu síðuni teknið og velur rætt, verður uppgávan bjargað.</p><p>Síðani kjakast tit og atkvøða. Góða liðið vinnur við at loysa ${s.goal||4} uppgávur ella atkvøða allar svikararnar út. Svikararnir vinna við at oyðileggja ${s.goal||4} uppgávur ella verða fleiri enn tey góðu.</p></details>`;
+ <details class="box dark"><summary>Soleiðis verður spælt</summary><p>1. Trýst, tá skermurin er gulur. Trýst ikki, tá hann er reyður.</p><p>2. Ein svikari ger eitt loynitekin. Sær hin svikarin tað, er uppgávan oyðiløgd.</p><p>3. Tá kjakast tit og velja ein, sum skal út.</p><p>Góða síðan vinnur við at loysa ${GOOD_GOAL} uppgávur ella finna allar svikararnar. Svikararnir vinna við at oyðileggja ${BAD_GOAL}.</p></details>`;
 }
 function draw(){
  if(!loaded.game||!loaded.players)return;
@@ -2639,7 +2618,7 @@ function draw(){
  if(!g||g.phase==="lobby")h=lobby();
  else if(!playing()&&["roles","intro","quest","guess","vote"].includes(g.phase))h=`${top_()}<h1>Spælið er byrjað</h1><p>Tú kanst vera við næstu ferð.</p>${host?`<button data-do="lobby" class="alt">Enda spælið</button>`:""}`;
  else h=views[g.phase]();
- if(playing()&&host&&["debate","verdict"].includes(g.phase))h+=`<button class="alt" data-do="stop">Enda spælið</button>`;
+ if(playing()&&host&&["vote","verdict"].includes(g.phase))h+=`<button class="alt" data-do="stop">Enda spælið</button>`;
  if(h===drawn)return;
  if(!g||g.phase==="lobby"){const i=$("#nm");if(i&&h.includes('id="nm"')&&!joining)return;}
  drawn=h;app.innerHTML=h;document.body.className=h.includes('id="join"')?"join":"";tick();
@@ -2685,7 +2664,7 @@ app.addEventListener("click",async e=>{
  const got=k=>{loaded[k]=true;if(loaded.game&&loaded.players)clearTimeout(slow);draw()};
  db.collection("players").onSnapshot(s=>{players=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.at-b.at);got("players")},dead);
  db.collection("acts").onSnapshot(s=>{acts={};s.docs.forEach(d=>acts[d.id]=d.data())},dead);
- db.doc("game/main").onSnapshot(s=>{const d=s.exists?s.data():null;if(d&&g&&d.n<g.n&&s.metadata.fromCache)return;
+ db.doc("game/main").onSnapshot(s=>{let d=s.exists?s.data():null;if(d&&d.phase!=="lobby"&&d.v!==2)d={n:d.n,phase:"lobby"};if(d&&g&&d.n<g.n&&s.metadata.fromCache)return;
   g=d;if(d&&d.n!==seenN){seenN=d.n;const late=Date.now()-(d.at||0);t0=late>4000&&late<6e5?d.at:Date.now();scrollTo(0,0);hideHold()}got("game")},dead);
  setInterval(tick,40);
 })();
