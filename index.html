@@ -76,7 +76,7 @@ summary{cursor:pointer;font-weight:800;min-height:28px}
 
 <script id="engine">
 /* Rules of the game. Pure functions: no page, no network. */
-const GEST=[["stand","Reis teg upp og set teg aftur"],["clap","Klappa eina ferð"],["head","Legg báðar hendur á høvdið"],["point","Peika upp í loftið"],["tongue","Rætt tunguna út"],["thumb","Vís tummilin upp"],["kiss","Send ein muss"],["sway","Vagga frá síðu til síðu"]];
+const GEST=[["wink","Blunka tvær ferðir"],["nose","Klóra tær á nøsini"],["ear","Toga í oyrað"],["tongue","Rætt tunguna út"],["cheeks","Blás kjálkarnar upp"],["hair","Nem við hárið"],["chin","Nem við hakuna"],["brow","Lyft eygnabrýrnar"],["lip","Bít í lippuna"],["shrug","Lyft akslarnar"],["tilt","Halla høvdið"],["nod","Nikka tvær ferðir"]];
 const QUESTS=["Bjarga jóladrykkinum","Bjarga dunnuni","Fá jólaljósini at lýsa","Finn mandluna","Gríp jólatræið","Pakka seinastu gávuna inn","Bjarga spælilistanum","Baka smákøkurnar","Vek jólamannin"];
 const ASLEEP=2,GOOD_GOAL=3,BAD_GOAL=4;
 const gText=id=>(GEST.find(x=>x[0]===id)||["","",""])[1];
@@ -91,7 +91,7 @@ function startGame(players,set,seed,n,now){
  const r=rng(seed),ids=shuf(players.map(p=>p.id),r),k=raidersFor(ids.length),roles={},names={},bots={};
  ids.forEach((id,i)=>roles[id]=i<k?"bad":"good");
  players.forEach(p=>{names[p.id]=p.name;if(p.bot)bots[p.id]=true});
- return go({v:2,n,seed,set,roles,names,bots,order:shuf(ids,r),out:{},good:0,bad:0,round:0,quests:shuf(QUESTS,r),miss:{}},"roles",30,now);
+ return go({v:3,n,seed,set,roles,names,bots,order:shuf(ids,r),out:{},good:0,bad:0,round:0,quests:shuf(QUESTS,r),miss:{}},"roles",30,now);
 }
 function intro(g,now){
  const round=g.round+1,r=rng(g.seed+round*7919),bad=g.order.filter(p=>isBad(g,p));
@@ -99,9 +99,8 @@ function intro(g,now){
  // A voted-out raider can still read the signal, so a lone raider always has a partner.
  const rest=bad.filter(p=>p!==caster),liveRest=rest.filter(p=>!g.out[p]),pool=liveRest.length?liveRest:rest;
  const reader=pool[Math.floor(r()*pool.length)];
- const pick=shuf(GEST,r),real=pick[0],twin=pick[1];
- const decoy=shuf(g.order.filter(p=>!isBad(g,p)&&!g.out[p]),r)[0]||"";
- return go(g,"intro",8,now,{round,miss:{},res:null,vote:null,acc:"",spell:{caster,reader,g:real[0],decoy,dg:twin[0]}});
+ const real=GEST[Math.floor(r()*GEST.length)];
+ return go(g,"intro",8,now,{round,miss:{},res:null,vote:null,acc:"",spell:{caster,reader,g:real[0]}});
 }
 const flashWindow=g=>g.set.window/1000;
 function flashes(g){
@@ -136,7 +135,7 @@ function step(g,acts,now){
  case"guess":{
   let read=false,right=0,wrong=0;
   g.order.forEach(p=>{const a=said(g,acts,p);let v=a?a.pick:"none";
-   if(g.bots[p]){const x=r();v=p===S.reader?(x<(g.bots[S.caster]?.5:.7)?S.g:"none"):x<.1?S.g:x<.2?S.dg:"none"}
+   if(g.bots[p]){const x=r();v=p===S.reader?(x<(g.bots[S.caster]?.5:.7)?S.g:"none"):x<.12?S.g:"none"}
    if(p===S.reader)read=v===S.g;
    // Only good players still in can stop a signal, and wrong answers cancel right ones.
    if(!isBad(g,p)&&!g.out[p]&&awake(g,p)&&v!=="none")v===S.g?right++:wrong++});
@@ -2491,7 +2490,7 @@ var qrcode = function() {
 const $=s=>document.querySelector(s),app=$("#app"),note=$("#note");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
-const SET={quest:20,window:900,debate:45};
+const SET={quest:20,window:1300,debate:45};
 let db,me,host=false,g=null,players=[],acts={},loaded={},seenN=-1,t0=0,mine=null,mineN=-1,drawn="",busy=false,Q=null,joining=false;
 
 /* Artwork. The nissa is drawn in a 320 x 250 box, peeking over an edge at y 214, the lantern in 120 x 180. */
@@ -2583,7 +2582,6 @@ function orderText(){
  const S=g.spell;
  if(me===S.caster)return`<h2>${gText(S.g)}</h2><p>Ger hetta, meðan øll trýsta. ${name(S.reader)} skal síggja tað, men eingin annar. Tíni mistøk telja ikki.</p>`;
  if(me===S.reader)return g.bots[S.caster]?`<h2>Hav eyga við ${name(S.caster)}</h2><p>Venjingarspælarar kunnu ikki gera tekin, so her er tað: ${gText(S.g).toLowerCase()}.</p>`:`<h2>Hav eyga við ${name(S.caster)}</h2><p>${name(S.caster)} sendir tær eitt loynitekin. Minst til, hvat tað er. Tíni mistøk telja ikki.</p>`;
- if(me===S.decoy)return`<h2>${gText(S.dg)}</h2><p>Tú ert á góðu síðuni, men ger hetta kortini fyri at narra hini.</p>`;
  if(isBad(g,me))return`<h2>Lat sum einki</h2><p>${name(S.caster)} sendir ${name(S.reader)} eitt tekin hesa ferð. Fá hini at hyggja aðra vegin. Tíni mistøk telja ikki.</p>`;
  return`<h2>Trýst bara</h2><p>Sært tú onkran gera eitt løgið tekin, so minst til tað.</p>`;
 }
@@ -2663,7 +2661,7 @@ app.addEventListener("click",async e=>{
  const got=k=>{loaded[k]=true;if(loaded.game&&loaded.players)clearTimeout(slow);draw()};
  db.collection("players").onSnapshot(s=>{players=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.at-b.at);got("players")},dead);
  db.collection("acts").onSnapshot(s=>{acts={};s.docs.forEach(d=>acts[d.id]=d.data())},dead);
- db.doc("game/main").onSnapshot(s=>{let d=s.exists?s.data():null;if(d&&d.phase!=="lobby"&&d.v!==2)d={n:d.n,phase:"lobby"};if(d&&g&&d.n<g.n&&s.metadata.fromCache)return;
+ db.doc("game/main").onSnapshot(s=>{let d=s.exists?s.data():null;if(d&&d.phase!=="lobby"&&d.v!==3)d={n:d.n,phase:"lobby"};if(d&&g&&d.n<g.n&&s.metadata.fromCache)return;
   g=d;if(d&&d.n!==seenN){seenN=d.n;const late=Date.now()-(d.at||0);t0=late>4000&&late<6e5?d.at:Date.now();scrollTo(0,0);hideHold()}got("game")},dead);
  setInterval(tick,40);
 })();
